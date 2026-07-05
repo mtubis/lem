@@ -1,0 +1,34 @@
+doctrine:
+    dbal:
+        default_connection: default
+        connections:
+            default:
+                url: '%env(resolve:DATABASE_URL)%'
+                driver: pdo_mysql
+                server_version: '8.0'
+                charset: utf8mb4
+                profiling_collect_backtrace: '%kernel.debug%'
+                use_savepoints: true
+            test:
+                url: '%env(resolve:TEST_DATABASE_URL)%'
+                driver: pdo_mysql
+                server_version: '8.0'
+                charset: utf8mb4
+                profiling_collect_backtrace: '%kernel.debug%'
+                use_savepoints: true
+    orm:
+        auto_generate_proxy_classes: '%kernel.debug%'
+        enable_lazy_ghost_objects: true
+        controller_resolver:
+            auto_mapping: false
+        default_entity_manager: default
+        entity_managers:
+            default:
+                connection: default
+                naming_strategy: doctrine.orm.naming_strategy.underscore
+                mappings:
+                    App:
+                        type: attribute
+                        dir: '%kernel.project_dir%/src/Entity'
+                        prefix: 'App\Entity'
+                        alias: App

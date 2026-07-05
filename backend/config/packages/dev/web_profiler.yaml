@@ -1,0 +1,7 @@
+framework:
+    router:
+        utf8: true
+    profiler: { only_exceptions: false }
+web_profiler:
+    toolbar: false
+    intercept_redirects: false
