@@ -35,7 +35,10 @@ export interface Service {
   name: ServiceName;
   start_date: string;
   end_date: string | null;
+  /** Effective status: ACTIVE only if this service, its BU, and today's date all qualify. */
   status: Status;
+  /** Raw, persisted status flag — independent of the business unit/date dependencies. */
+  raw_status: Status;
   business_unit: LegalEntityRef;
 }
 

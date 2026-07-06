@@ -33,7 +33,11 @@ export default function ServiceFormPage() {
           setName(existing.name);
           setStartDate(existing.start_date);
           setEndDate(existing.end_date ?? '');
-          setStatus(existing.status);
+          // Prefill from the raw persisted status, not the effective `status`
+          // (which may read INACTIVE solely because the BU is inactive or the
+          // validity period has lapsed) — otherwise saving without touching
+          // this field would silently flip the service's own stored status.
+          setStatus(existing.raw_status);
           setBusinessUnitId(existing.business_unit?.id ?? '');
         }
       });

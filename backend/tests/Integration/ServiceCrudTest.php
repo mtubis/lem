@@ -4,12 +4,12 @@ namespace App\Tests\Integration;
 
 class ServiceCrudTest extends ApiTestCase
 {
-    private function createParentChain(): array
+    private function createParentChain(string $leStatus = 'ACTIVE', string $buStatus = 'ACTIVE'): array
     {
-        $res = $this->request('POST', '/api/legal-entities', ['name' => 'LE', 'status' => 'ACTIVE']);
+        $res = $this->request('POST', '/api/legal-entities', ['name' => 'LE', 'status' => $leStatus]);
         $leId = $res['body']['id'];
         $res = $this->request('POST', '/api/business-units', [
-            'name' => 'BU', 'status' => 'ACTIVE', 'legal_entity_id' => $leId,
+            'name' => 'BU', 'status' => $buStatus, 'legal_entity_id' => $leId,
         ]);
         return [$leId, $res['body']['id']];
     }
@@ -89,5 +89,121 @@ class ServiceCrudTest extends ApiTestCase
         $res = $this->request('GET', '/api/services?businessUnit='.$buId);
         $this->assertSame(200, $res['status']);
         $this->assertSame([], $res['body']);
+    }
+
+    public function test_active_service_within_validity_period_on_active_bu_reports_active(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId] = $this->createParentChain();
+
+        $start = (new \DateTime())->modify('-30 days')->format('Y-m-d');
+        $end = (new \DateTime())->modify('+30 days')->format('Y-m-d');
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+        $this->assertSame('ACTIVE', $res['body']['status']);
+        $this->assertSame('ACTIVE', $res['body']['raw_status']);
+    }
+
+    public function test_active_service_on_inactive_business_unit_reports_inactive(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId] = $this->createParentChain('ACTIVE', 'INACTIVE');
+
+        $start = (new \DateTime())->modify('-30 days')->format('Y-m-d');
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => $start,
+            'end_date' => null,
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+        $this->assertSame('INACTIVE', $res['body']['status']);
+        $this->assertSame('ACTIVE', $res['body']['raw_status']);
+    }
+
+    public function test_active_service_on_bu_under_inactive_legal_entity_reports_inactive(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId] = $this->createParentChain('INACTIVE', 'ACTIVE');
+
+        $start = (new \DateTime())->modify('-30 days')->format('Y-m-d');
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => $start,
+            'end_date' => null,
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+        $this->assertSame('INACTIVE', $res['body']['status']);
+        $this->assertSame('ACTIVE', $res['body']['raw_status']);
+    }
+
+    public function test_active_service_not_yet_started_reports_inactive(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId] = $this->createParentChain();
+
+        $start = (new \DateTime())->modify('+10 days')->format('Y-m-d');
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => $start,
+            'end_date' => null,
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+        $this->assertSame('INACTIVE', $res['body']['status']);
+        $this->assertSame('ACTIVE', $res['body']['raw_status']);
+    }
+
+    public function test_active_service_already_ended_reports_inactive(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId] = $this->createParentChain();
+
+        $start = (new \DateTime())->modify('-60 days')->format('Y-m-d');
+        $end = (new \DateTime())->modify('-10 days')->format('Y-m-d');
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+        $this->assertSame('INACTIVE', $res['body']['status']);
+        $this->assertSame('ACTIVE', $res['body']['raw_status']);
+    }
+
+    public function test_active_service_with_open_ended_date_stays_active(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId] = $this->createParentChain();
+
+        $start = (new \DateTime())->modify('-365 days')->format('Y-m-d');
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => $start,
+            'end_date' => null,
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+        $this->assertSame('ACTIVE', $res['body']['status']);
+        $this->assertSame('ACTIVE', $res['body']['raw_status']);
     }
 }

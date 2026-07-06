@@ -35,7 +35,6 @@ class Service
     private ?\DateTimeInterface $endDate = null;
 
     #[ORM\Column(type: 'string', length: 20, enumType: Status::class)]
-    #[Groups(['service:read'])]
     private Status $status = Status::ACTIVE;
 
     #[ORM\ManyToOne]
@@ -115,6 +114,57 @@ class Service
     public function getEndDateFormatted(): ?string
     {
         return $this->endDate?->format('Y-m-d');
+    }
+
+    /**
+     * A service is only effectively active when: it is itself flagged ACTIVE,
+     * its business unit is effectively active (see BusinessUnit::isEffectivelyActive(),
+     * which itself cascades from the legal entity), AND today falls within
+     * [startDate, endDate] (an open/null endDate means no upper bound).
+     */
+    public function isEffectivelyActive(): bool
+    {
+        if ($this->status !== Status::ACTIVE) {
+            return false;
+        }
+        if ($this->businessUnit === null || !$this->businessUnit->isEffectivelyActive()) {
+            return false;
+        }
+
+        $today = new \DateTime('today');
+        if ($this->startDate !== null && $today < $this->startDate) {
+            return false;
+        }
+        if ($this->endDate !== null && $today > $this->endDate) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Calculated/returned status exposed as "status" in the API — reflects the
+     * business-unit and validity-period dependencies described above.
+     */
+    #[Groups(['service:read'])]
+    #[SerializedName('status')]
+    public function getEffectiveStatus(): Status
+    {
+        return $this->isEffectivelyActive() ? Status::ACTIVE : Status::INACTIVE;
+    }
+
+    /**
+     * The raw, persisted status flag (independent of the business-unit/date
+     * dependencies), exposed separately so API consumers — notably the edit
+     * form — can distinguish "what's actually stored" from "what's effectively
+     * active" and avoid silently overwriting the stored flag when re-saving a
+     * service whose effective status differs from what was persisted.
+     */
+    #[Groups(['service:read'])]
+    #[SerializedName('raw_status')]
+    public function getRawStatus(): Status
+    {
+        return $this->status;
     }
 
     #[Groups(['service:read'])]
