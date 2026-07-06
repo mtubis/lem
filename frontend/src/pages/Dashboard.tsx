@@ -1,11 +1,22 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useAppSelector } from '../store/hooks';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { fetchLegalEntities } from '../store/legalEntitiesSlice';
+import { fetchBusinessUnits } from '../store/businessUnitsSlice';
+import { fetchServices } from '../store/servicesSlice';
 
 export default function Dashboard() {
+  const dispatch = useAppDispatch();
   const { user } = useAppSelector((s) => s.auth);
   const leCount = useAppSelector((s) => s.legalEntities.items.length);
   const buCount = useAppSelector((s) => s.businessUnits.items.length);
   const svcCount = useAppSelector((s) => s.services.items.length);
+
+  useEffect(() => {
+    dispatch(fetchLegalEntities());
+    dispatch(fetchBusinessUnits());
+    dispatch(fetchServices());
+  }, [dispatch]);
 
   return (
     <div className="dashboard">
