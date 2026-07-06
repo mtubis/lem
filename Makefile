@@ -100,15 +100,16 @@ reset-api: ## Reset DB via the public /api/_test/reset endpoint
 # ---------------------------------------------------------------------------
 
 test-be: ## Run PHPUnit backend integration tests
-	$(COMPOSE) run --rm php sh -c "php bin/console doctrine:schema:update --env=test --force 2>/dev/null; vendor/bin/phpunit"
+	$(COMPOSE) run --rm php sh -c "php bin/console cache:clear --env=test --no-warmup 2>/dev/null; php bin/console doctrine:schema:update --env=test --force 2>/dev/null; vendor/bin/phpunit"
 
 test-fe: ## Run Cypress E2E tests (uses the test profile)
+	$(PHP) php bin/console cache:clear --env=dev --no-warmup 2>/dev/null
 	$(COMPOSE) --profile test run --rm cypress
 
 test: test-be test-fe ## Run both backend and frontend test suites
 
 test-ci: db-test ## CI variant: ensure test DB exists, then run both suites
-	$(COMPOSE) run --rm php sh -c "php bin/console doctrine:schema:update --env=test --force 2>/dev/null; vendor/bin/phpunit"
+	$(COMPOSE) run --rm php sh -c "php bin/console cache:clear --env=test --no-warmup 2>/dev/null; php bin/console doctrine:schema:update --env=test --force 2>/dev/null; vendor/bin/phpunit"
 	$(COMPOSE) --profile test run --rm cypress
 
 # ---------------------------------------------------------------------------
