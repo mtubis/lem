@@ -34,4 +34,19 @@ describe('Legal Entities CRUD', () => {
     cy.visit('/legal-entities');
     cy.get('[data-cy=add-btn]').should('not.exist');
   });
+
+  it('navbar does not offer a legal entity creation link', () => {
+    cy.login('admin@example.com');
+    cy.visit('/legal-entities');
+    cy.get('nav').should('not.contain', '+ New LE');
+    cy.get('nav a[href="/legal-entities/new"]').should('not.exist');
+
+    cy.login('editor@example.com');
+    cy.visit('/legal-entities');
+    cy.get('nav').should('not.contain', '+ New LE');
+    cy.get('nav a[href="/legal-entities/new"]').should('not.exist');
+
+    // The page-level create action and its route remain untouched.
+    cy.get('[data-cy=add-btn]').should('exist');
+  });
 });

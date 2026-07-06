@@ -20,9 +20,6 @@ export default function Navbar() {
     navigate('/login');
   };
 
-  const isAdmin = user.roles.includes('ROLE_ADMIN');
-  const isEditor = user.roles.includes('ROLE_EDITOR');
-
   return (
     <nav className="navbar">
       <div className="nav-brand">Legal Entities Management</div>
@@ -31,7 +28,6 @@ export default function Navbar() {
         <NavLink to="/legal-entities">Legal Entities</NavLink>
         <NavLink to="/business-units">Business Units</NavLink>
         <NavLink to="/services">Services</NavLink>
-        {(isAdmin || isEditor) && <NavLink to="/legal-entities/new">+ New LE</NavLink>}
       </div>
       <div className="nav-user">
         <span>{user.email} ({user.roles.filter(r => r !== 'ROLE_USER').join(', ')})</span>
