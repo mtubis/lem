@@ -32,3 +32,4 @@ security:
     role_hierarchy:
         ROLE_EDITOR: [ROLE_VIEWER]
         ROLE_ADMIN: [ROLE_EDITOR]
+        ROLE_SERVICE_MANAGER: [ROLE_VIEWER]
