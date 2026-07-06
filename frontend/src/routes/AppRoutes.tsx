@@ -7,6 +7,7 @@ import BusinessUnitsPage from '../pages/BusinessUnitsPage';
 import BusinessUnitFormPage from '../pages/BusinessUnitFormPage';
 import ServicesPage from '../pages/ServicesPage';
 import ServiceFormPage from '../pages/ServiceFormPage';
+import ServiceReportPage from '../pages/ServiceReportPage';
 import NotFoundPage from '../pages/NotFoundPage';
 import ProtectedRoute from '../components/ProtectedRoute';
 import RoleGuard from '../components/RoleGuard';
@@ -31,6 +32,7 @@ export default function AppRoutes() {
         <Route path="/services" element={<ProtectedRoute><ServicesPage /></ProtectedRoute>} />
         <Route path="/services/new" element={<ProtectedRoute><RoleGuard roles={['ROLE_ADMIN', 'ROLE_EDITOR']}><ServiceFormPage /></RoleGuard></ProtectedRoute>} />
         <Route path="/services/:id/edit" element={<ProtectedRoute><RoleGuard roles={['ROLE_ADMIN', 'ROLE_EDITOR']}><ServiceFormPage /></RoleGuard></ProtectedRoute>} />
+        <Route path="/reports/services" element={<ProtectedRoute><ServiceReportPage /></ProtectedRoute>} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </>

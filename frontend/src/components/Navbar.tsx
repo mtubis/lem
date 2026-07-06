@@ -28,6 +28,7 @@ export default function Navbar() {
         <NavLink to="/legal-entities">Legal Entities</NavLink>
         <NavLink to="/business-units">Business Units</NavLink>
         <NavLink to="/services">Services</NavLink>
+        <NavLink to="/reports/services">Service Report</NavLink>
       </div>
       <div className="nav-user">
         <span>{user.email} ({user.roles.filter(r => r !== 'ROLE_USER').join(', ')})</span>
