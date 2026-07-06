@@ -38,6 +38,7 @@ class AppFixtures extends Fixture implements FixtureInterface
             ['admin@example.com', ['ROLE_ADMIN']],
             ['editor@example.com', ['ROLE_EDITOR']],
             ['viewer@example.com', ['ROLE_VIEWER']],
+            ['servicemanager@example.com', ['ROLE_SERVICE_MANAGER']],
         ];
 
         foreach ($users as [$email, $roles]) {
