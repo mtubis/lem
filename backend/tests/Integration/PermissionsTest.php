@@ -90,15 +90,23 @@ class PermissionsTest extends ApiTestCase
     public function test_service_manager_full_crud_on_services(): void
     {
         $this->createServiceManager();
-        $this->loginAs('service_manager_test@example.com');
 
-        $businessUnit = $this->request('GET', '/api/business-units')['body'][0];
+        // Create a dedicated business unit (as admin, since the service manager
+        // cannot) rather than reusing an arbitrary fixture business unit, which
+        // may already carry an overlapping active service (Task 7 validation).
+        $this->loginAs('admin@example.com');
+        $le = $this->request('POST', '/api/legal-entities', ['name' => 'SM CRUD Test LE', 'status' => 'ACTIVE']);
+        $bu = $this->request('POST', '/api/business-units', [
+            'name' => 'SM CRUD Test BU', 'status' => 'ACTIVE', 'legal_entity_id' => $le['body']['id'],
+        ]);
+
+        $this->loginAs('service_manager_test@example.com');
 
         $res = $this->request('POST', '/api/services', [
             'name' => 'Streaming',
             'status' => 'ACTIVE',
             'start_date' => '2024-01-01',
-            'business_unit_id' => $businessUnit['id'],
+            'business_unit_id' => $bu['body']['id'],
         ]);
         $this->assertSame(201, $res['status'], json_encode($res));
         $id = $res['body']['id'];
@@ -147,12 +155,20 @@ class PermissionsTest extends ApiTestCase
 
         $this->assertSame(200, $this->request('GET', '/api/legal-entities')['status']);
 
-        $businessUnit = $this->request('GET', '/api/business-units')['body'][0];
+        // Dedicated business unit, not an arbitrary fixture one — see comment
+        // in test_service_manager_full_crud_on_services() above.
+        $this->loginAs('admin@example.com');
+        $le = $this->request('POST', '/api/legal-entities', ['name' => 'SM Fixture Test LE', 'status' => 'ACTIVE']);
+        $bu = $this->request('POST', '/api/business-units', [
+            'name' => 'SM Fixture Test BU', 'status' => 'ACTIVE', 'legal_entity_id' => $le['body']['id'],
+        ]);
+        $this->loginAs('servicemanager@example.com');
+
         $res = $this->request('POST', '/api/services', [
             'name' => 'Streaming',
             'status' => 'ACTIVE',
             'start_date' => '2024-01-01',
-            'business_unit_id' => $businessUnit['id'],
+            'business_unit_id' => $bu['body']['id'],
         ]);
         $this->assertSame(201, $res['status'], json_encode($res));
 

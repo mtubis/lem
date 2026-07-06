@@ -73,6 +73,10 @@ class ServiceController extends AbstractController
             );
         }
 
+        if ($collision = $this->collisionError($service, null)) {
+            return $collision;
+        }
+
         $this->entityManager->persist($service);
         $this->entityManager->flush();
 
@@ -99,6 +103,10 @@ class ServiceController extends AbstractController
             );
         }
 
+        if ($collision = $this->collisionError($service, $service->getId())) {
+            return $collision;
+        }
+
         $this->entityManager->flush();
 
         $json = $this->serializer->serialize($service, 'json', ['groups' => 'service:read']);
@@ -112,6 +120,36 @@ class ServiceController extends AbstractController
         $this->entityManager->remove($service);
         $this->entityManager->flush();
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
+    }
+
+    /**
+     * Rejects overlapping ACTIVE services on the same business unit. Only
+     * applies to services whose raw, persisted status is ACTIVE (see
+     * ServiceRepository::findOverlappingActive() for why the calculated
+     * effective status from the status-dependency rules must never be used
+     * here) — an INACTIVE service is never blocked by, or blocks, an overlap.
+     */
+    private function collisionError(Service $service, ?int $excludeId): ?JsonResponse
+    {
+        if ($service->getStatus() !== Status::ACTIVE || $service->getBusinessUnit() === null) {
+            return null;
+        }
+
+        $overlapping = $this->repository->findOverlappingActive(
+            $service->getBusinessUnit(),
+            $service->getStartDate(),
+            $service->getEndDate(),
+            $excludeId,
+        );
+
+        if (count($overlapping) > 0) {
+            return new JsonResponse(
+                ['errors' => ['start_date' => 'This business unit already has an active service with an overlapping date range.']],
+                Response::HTTP_BAD_REQUEST,
+            );
+        }
+
+        return null;
     }
 
     private function applyPayload(Service $service, array $data): void

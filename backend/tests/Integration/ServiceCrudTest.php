@@ -206,4 +206,131 @@ class ServiceCrudTest extends ApiTestCase
         $this->assertSame('ACTIVE', $res['body']['status']);
         $this->assertSame('ACTIVE', $res['body']['raw_status']);
     }
+
+    // --- Task 7: date collision validation ---------------------------------
+
+    public function test_overlapping_active_services_on_same_business_unit_are_rejected(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId] = $this->createParentChain();
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => '2025-01-01',
+            'end_date' => '2025-06-30',
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+
+        // Overlaps the first service's range (2025-03-01 falls inside it).
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Odds',
+            'start_date' => '2025-03-01',
+            'end_date' => '2025-09-30',
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(400, $res['status'], json_encode($res));
+        $this->assertArrayHasKey('start_date', $res['body']['errors']);
+    }
+
+    public function test_overlapping_services_are_allowed_when_one_is_inactive(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId] = $this->createParentChain();
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => '2025-01-01',
+            'end_date' => '2025-06-30',
+            'status' => 'INACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Odds',
+            'start_date' => '2025-03-01',
+            'end_date' => '2025-09-30',
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+    }
+
+    public function test_updating_a_service_without_changing_its_dates_does_not_collide_with_itself(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId] = $this->createParentChain();
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => '2025-01-01',
+            'end_date' => '2025-06-30',
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+        $id = $res['body']['id'];
+
+        // Change an unrelated field (name is a fixed enum, so use a different
+        // valid value) while leaving dates/status/business unit untouched —
+        // this must not collide with the service's own pre-existing row.
+        $res = $this->request('PUT', '/api/services/'.$id, ['name' => 'Odds']);
+        $this->assertSame(200, $res['status'], json_encode($res));
+        $this->assertSame('Odds', $res['body']['name']);
+    }
+
+    public function test_overlapping_services_on_different_business_units_are_allowed(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId1] = $this->createParentChain();
+        [$_, $buId2] = $this->createParentChain();
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => '2025-01-01',
+            'end_date' => '2025-06-30',
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId1,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Odds',
+            'start_date' => '2025-01-01',
+            'end_date' => '2025-06-30',
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId2,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+    }
+
+    public function test_back_to_back_same_day_handoff_counts_as_overlap(): void
+    {
+        $this->loginAs('admin@example.com');
+        [$_, $buId] = $this->createParentChain();
+
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Streaming',
+            'start_date' => '2025-01-01',
+            'end_date' => '2025-06-30',
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+
+        // Starts exactly on the day the first one ends — inclusive boundary,
+        // so this counts as an overlap and must be rejected.
+        $res = $this->request('POST', '/api/services', [
+            'name' => 'Odds',
+            'start_date' => '2025-06-30',
+            'end_date' => '2025-12-31',
+            'status' => 'ACTIVE',
+            'business_unit_id' => $buId,
+        ]);
+        $this->assertSame(400, $res['status'], json_encode($res));
+        $this->assertArrayHasKey('start_date', $res['body']['errors']);
+    }
 }
