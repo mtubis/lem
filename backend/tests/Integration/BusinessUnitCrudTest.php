@@ -67,4 +67,49 @@ class BusinessUnitCrudTest extends ApiTestCase
         $this->assertSame(400, $res['status']);
         $this->assertArrayHasKey('name', $res['body']['errors']);
     }
+
+    public function test_active_business_unit_under_inactive_legal_entity_reports_inactive(): void
+    {
+        $this->loginAs('admin@example.com');
+
+        $le = $this->request('POST', '/api/legal-entities', ['name' => 'Inactive LE', 'status' => 'INACTIVE']);
+        $leId = $le['body']['id'];
+
+        $res = $this->request('POST', '/api/business-units', [
+            'name' => 'BU under inactive LE',
+            'status' => 'ACTIVE',
+            'legal_entity_id' => $leId,
+            'end_date' => null,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+
+        // Effective status is dragged down to INACTIVE by the parent legal entity...
+        $this->assertSame('INACTIVE', $res['body']['status']);
+        // ...but the raw, persisted status is still what was actually stored.
+        $this->assertSame('ACTIVE', $res['body']['raw_status']);
+
+        // Same on a fresh GET, not just the create response.
+        $id = $res['body']['id'];
+        $show = $this->request('GET', '/api/business-units/'.$id);
+        $this->assertSame('INACTIVE', $show['body']['status']);
+        $this->assertSame('ACTIVE', $show['body']['raw_status']);
+    }
+
+    public function test_active_business_unit_under_active_legal_entity_reports_active(): void
+    {
+        $this->loginAs('admin@example.com');
+
+        $le = $this->request('POST', '/api/legal-entities', ['name' => 'Active LE', 'status' => 'ACTIVE']);
+        $leId = $le['body']['id'];
+
+        $res = $this->request('POST', '/api/business-units', [
+            'name' => 'BU under active LE',
+            'status' => 'ACTIVE',
+            'legal_entity_id' => $leId,
+            'end_date' => null,
+        ]);
+        $this->assertSame(201, $res['status'], json_encode($res));
+        $this->assertSame('ACTIVE', $res['body']['status']);
+        $this->assertSame('ACTIVE', $res['body']['raw_status']);
+    }
 }

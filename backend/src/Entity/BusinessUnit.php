@@ -30,7 +30,6 @@ class BusinessUnit
     private ?string $name = null;
 
     #[ORM\Column(type: 'string', length: 20, enumType: Status::class)]
-    #[Groups(['business_unit:read'])]
     private Status $status = Status::ACTIVE;
 
     #[ORM\Column(type: 'date', nullable: true)]
@@ -94,6 +93,42 @@ class BusinessUnit
     public function getEndDateFormatted(): ?string
     {
         return $this->endDate?->format('Y-m-d');
+    }
+
+    /**
+     * A business unit is only effectively active if it is itself flagged ACTIVE
+     * AND its parent legal entity is ACTIVE. An inactive legal entity forces all
+     * of its business units to read as INACTIVE, regardless of their own stored flag.
+     */
+    public function isEffectivelyActive(): bool
+    {
+        return $this->status === Status::ACTIVE
+            && ($this->legalEntity === null || $this->legalEntity->getStatus() === Status::ACTIVE);
+    }
+
+    /**
+     * Calculated/returned status exposed as "status" in the API — reflects the
+     * legal-entity dependency described above.
+     */
+    #[Groups(['business_unit:read'])]
+    #[SerializedName('status')]
+    public function getEffectiveStatus(): Status
+    {
+        return $this->isEffectivelyActive() ? Status::ACTIVE : Status::INACTIVE;
+    }
+
+    /**
+     * The raw, persisted status flag (independent of the legal entity dependency),
+     * exposed separately so API consumers — notably the edit form — can distinguish
+     * "what's actually stored" from "what's effectively active" and avoid silently
+     * overwriting the stored flag when re-saving a unit whose effective status
+     * differs from what was persisted.
+     */
+    #[Groups(['business_unit:read'])]
+    #[SerializedName('raw_status')]
+    public function getRawStatus(): Status
+    {
+        return $this->status;
     }
 
     /**

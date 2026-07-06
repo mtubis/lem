@@ -28,7 +28,11 @@ export default function BusinessUnitFormPage() {
         const existing = businessUnits.find((b) => b.id === Number(id));
         if (existing) {
           setName(existing.name);
-          setStatus(existing.status);
+          // Prefill from the raw persisted status, not the effective `status`
+          // (which may read INACTIVE solely because the parent legal entity is
+          // inactive) — otherwise saving without touching this field would
+          // silently flip the unit's own stored status to INACTIVE.
+          setStatus(existing.raw_status);
           setLegalEntityId(existing.legal_entity?.id ?? '');
           setEndDate(existing.end_date ?? '');
         }

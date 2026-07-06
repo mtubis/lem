@@ -22,7 +22,10 @@ export interface LegalEntityRef {
 export interface BusinessUnit {
   id: number;
   name: string;
+  /** Effective status: ACTIVE only if this unit is ACTIVE and its legal entity is ACTIVE. */
   status: Status;
+  /** Raw, persisted status flag — independent of the parent legal entity's status. */
+  raw_status: Status;
   end_date: string | null;
   legal_entity: LegalEntityRef;
 }
